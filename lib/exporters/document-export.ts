@@ -1,6 +1,7 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import {
+  AlignmentType,
   BorderStyle,
   Document,
   ExternalHyperlink,
@@ -48,7 +49,9 @@ export function toSafeFilename(title: string, ext: ExportFormat): string {
 function normalizeDocNodes(doc: DocumentDetail): TipTapNode[] {
   const json = doc.contentJson as unknown as TipTapNode | undefined
   if (json && Array.isArray(json.content) && json.content.length > 0) {
-    return json.content
+    return json.content.flatMap((node) =>
+      node.type === "imageGroup" ? (node.content ?? []) : [node]
+    )
   }
   const plain = htmlToPlainText(doc.contentHtml)
   if (!plain) return []
@@ -186,6 +189,51 @@ export function exportDocumentToMarkdown(doc: DocumentDetail): Buffer {
   return Buffer.from(blocks.filter((b) => b !== "").join("\n\n") + "\n", "utf-8")
 }
 
+function resolveExportImageDimensions(
+  attrs: Record<string, unknown> | undefined,
+  defaults: { width: number; height: number; maxWidth: number; scale?: number }
+): { width: number; height: number } {
+  const rawWidth = Number(attrs?.width)
+  const rawHeight = Number(attrs?.height)
+  if (!Number.isFinite(rawWidth) || rawWidth <= 0) {
+    return { width: defaults.width, height: defaults.height }
+  }
+  const scale = defaults.scale ?? 1
+  const aspectRatio =
+    Number.isFinite(rawHeight) && rawHeight > 0
+      ? rawWidth / rawHeight
+      : defaults.width / defaults.height
+  const width = Math.round(
+    Math.min(defaults.maxWidth, Math.max(48, rawWidth * scale))
+  )
+  const height = Math.round(Math.max(32, width / aspectRatio))
+  return { width, height }
+}
+
+function resolveDocxAlignment(
+  raw: unknown
+): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
+  switch (raw) {
+    case "center":
+      return AlignmentType.CENTER
+    case "right":
+      return AlignmentType.RIGHT
+    case "justify":
+      return AlignmentType.JUSTIFIED
+    case "left":
+      return AlignmentType.LEFT
+    default:
+      return undefined
+  }
+}
+
+function resolveDocxIndent(attrs: Record<string, unknown> | undefined) {
+  const level = Number(attrs?.indent ?? 0)
+  return Number.isFinite(level) && level > 0
+    ? { left: Math.min(6, Math.round(level)) * 400 }
+    : undefined
+}
+
 async function resolveImageBytes(
   src: string
 ): Promise<{ data: Uint8Array; type: "png" | "jpg" | "gif" } | null> {
@@ -248,6 +296,12 @@ function buildDocxRuns(
     const italics = Boolean(hasMark(node, "italic"))
     const underline = hasMark(node, "underline") ? {} : undefined
     const strike = Boolean(hasMark(node, "strike"))
+    const fontSizeMark = hasMark(node, "fontSize")
+    const rawPx = Number(fontSizeMark?.attrs?.size)
+    const docxHalfPoints =
+      Number.isFinite(rawPx) && rawPx > 0
+        ? Math.round(rawPx * 0.75 * 2)
+        : undefined
     const linkMark = hasMark(node, "link")
 
     if (linkMark?.attrs?.href) {
@@ -260,6 +314,7 @@ function buildDocxRuns(
               bold,
               italics,
               strike,
+              size: docxHalfPoints,
               style: "Hyperlink",
               color: "4F46E5",
               underline: {},
@@ -275,6 +330,7 @@ function buildDocxRuns(
           italics,
           underline,
           strike,
+          size: docxHalfPoints,
         })
       )
     }
@@ -307,6 +363,8 @@ export async function exportDocumentToDocx(
       children.push(
         new Paragraph({
           heading,
+          alignment: resolveDocxAlignment(node.attrs?.textAlign),
+          indent: resolveDocxIndent(node.attrs),
           children: buildDocxRuns(node.content),
           spacing: { before: 160, after: 80 },
         })
@@ -314,6 +372,8 @@ export async function exportDocumentToDocx(
     } else if (node.type === "paragraph") {
       children.push(
         new Paragraph({
+          alignment: resolveDocxAlignment(node.attrs?.textAlign),
+          indent: resolveDocxIndent(node.attrs),
           children: buildDocxRuns(node.content),
           spacing: { after: 120 },
         })
@@ -357,13 +417,19 @@ export async function exportDocumentToDocx(
       const alt = String(node.attrs?.alt ?? "Image")
       const resolved = await resolveImageBytes(src)
       if (resolved) {
+        const dims = resolveExportImageDimensions(node.attrs, {
+          width: 420,
+          height: 260,
+          maxWidth: 480,
+        })
         children.push(
           new Paragraph({
+            alignment: resolveDocxAlignment(node.attrs?.align),
             children: [
               new ImageRun({
                 data: resolved.data,
                 type: resolved.type,
-                transformation: { width: 420, height: 260 },
+                transformation: { width: dims.width, height: dims.height },
               }),
             ],
             spacing: { before: 120, after: 120 },
@@ -500,6 +566,7 @@ export async function exportDocumentToPdf(
       fontSize: number
       fontStyle?: "normal" | "bold" | "italic"
       indent?: number
+      align?: string
       lineHeight?: number
       color?: [number, number, number]
       linkHref?: string
@@ -512,13 +579,26 @@ export async function exportDocumentToPdf(
     const color = options.color ?? [39, 39, 42]
     pdf.setTextColor(color[0], color[1], color[2])
 
-    const lines = pdf.splitTextToSize(text || " ", maxWidth - indent) as string[]
+    const availableWidth = Math.max(40, maxWidth - indent)
+    const lines = pdf.splitTextToSize(text || " ", availableWidth) as string[]
     for (const line of lines) {
       ensureSpace(lineHeight)
+      const pdfAlign =
+        options.align === "center"
+          ? "center"
+          : options.align === "right"
+            ? "right"
+            : "left"
+      const textX =
+        pdfAlign === "center"
+          ? margin + indent + availableWidth / 2
+          : pdfAlign === "right"
+            ? margin + indent + availableWidth
+            : margin + indent
       if (options.linkHref) {
         pdf.textWithLink(line, margin + indent, y, { url: options.linkHref })
       } else {
-        pdf.text(line, margin + indent, y)
+        pdf.text(line, textX, y, { align: pdfAlign })
       }
       y += lineHeight
     }
@@ -528,10 +608,13 @@ export async function exportDocumentToPdf(
     if (node.type === "heading") {
       const level = Number(node.attrs?.level ?? 1)
       const fontSize = level === 1 ? 17 : level === 2 ? 14 : 12
+      const indentLevel = Number(node.attrs?.indent ?? 0)
       y += 6
       renderWrappedText(collectPlainText(node.content), {
         fontSize,
         fontStyle: "bold",
+        indent: indentLevel > 0 ? Math.min(6, indentLevel) * 18 : 0,
+        align: typeof node.attrs?.textAlign === "string" ? node.attrs.textAlign : undefined,
         color: [24, 24, 27],
       })
       y += 4
@@ -541,9 +624,12 @@ export async function exportDocumentToPdf(
         ? String(hasMark(firstLink, "link")?.attrs?.href ?? "")
         : undefined
       const text = collectPlainText(node.content)
+      const indentLevel = Number(node.attrs?.indent ?? 0)
       if (text.trim()) {
         renderWrappedText(text, {
           fontSize: 11,
+          indent: indentLevel > 0 ? Math.min(6, indentLevel) * 18 : 0,
+          align: typeof node.attrs?.textAlign === "string" ? node.attrs.textAlign : undefined,
           color: linkHref && node.content?.length === 1 ? [79, 70, 229] : [39, 39, 42],
           linkHref:
             linkHref && node.content?.length === 1 ? linkHref : undefined,
@@ -583,18 +669,36 @@ export async function exportDocumentToPdf(
       const alt = String(node.attrs?.alt ?? "Image")
       const resolved = await resolveImageBytes(src)
       if (resolved && resolved.type !== "gif") {
-        ensureSpace(170)
+        const align = String(node.attrs?.align ?? "left")
+        const dims = resolveExportImageDimensions(node.attrs, {
+          width: 260,
+          height: 150,
+          maxWidth,
+          scale: 0.65,
+        })
+        const finalWidth = align === "justify" ? maxWidth : dims.width
+        const finalHeight =
+          align === "justify"
+            ? Math.round(dims.height * (maxWidth / Math.max(dims.width, 1)))
+            : dims.height
+        const x =
+          align === "center"
+            ? margin + Math.max(0, (maxWidth - finalWidth) / 2)
+            : align === "right"
+              ? margin + Math.max(0, maxWidth - finalWidth)
+              : margin
+        ensureSpace(finalHeight + 20)
         const base64 = Buffer.from(resolved.data).toString("base64")
         const imgFormat = resolved.type === "jpg" ? "JPEG" : "PNG"
         pdf.addImage(
           `data:image/${resolved.type === "jpg" ? "jpeg" : "png"};base64,${base64}`,
           imgFormat,
-          margin,
+          x,
           y,
-          260,
-          150
+          finalWidth,
+          finalHeight
         )
-        y += 164
+        y += finalHeight + 14
       } else if (src) {
         renderWrappedText(`[Image: ${alt}]`, {
           fontSize: 10,

@@ -1,4 +1,12 @@
 import { describe, expect, it } from "bun:test"
+import {
+  AlignmentType,
+  Document,
+  ExternalHyperlink,
+  Packer,
+  Paragraph,
+  TextRun,
+} from "docx"
 import JSZip from "jszip"
 
 import { siteConfig } from "@/config/site"
@@ -112,7 +120,7 @@ describe("Document import parser (.txt, .md, .docx)", () => {
   it("preserves images, tables, and safe links while stripping unsafe scripts", () => {
     const dirty = `
       <p>Visit <a href="https://ajaia.dev">Ajaia</a> or <a href="javascript:alert(1)">bad</a></p>
-      <img src="/api/v1/uploads/images/diagram.png" alt="Architecture" />
+      <img src="/api/v1/uploads/images/diagram.png" alt="Architecture" width="360" height="240" />
       <table><thead><tr><th>Feature</th><th>Status</th></tr></thead><tbody><tr><td>Tables</td><td>Ready</td></tr></tbody></table>
       <script>alert("xss")</script>
     `
@@ -120,8 +128,72 @@ describe("Document import parser (.txt, .md, .docx)", () => {
     expect(clean).toContain('href="https://ajaia.dev"')
     expect(clean).not.toContain("javascript:alert")
     expect(clean).toContain('src="/api/v1/uploads/images/diagram.png"')
+    expect(clean).toContain('width="360"')
+    expect(clean).toContain('height="240"')
     expect(clean).toContain("<table>")
     expect(clean).toContain("<th>Feature</th>")
     expect(clean).not.toContain("<script>")
+  })
+
+  it("preserves font sizes, underline, alignment, and hyperlinks when importing styled .docx files", async () => {
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                new TextRun({
+                  text: "Large Centered Title",
+                  size: 48, // 24pt -> 32px
+                  bold: true,
+                  underline: {},
+                }),
+              ],
+            }),
+            new Paragraph({
+              indent: { left: 720 },
+              children: [
+                new TextRun({ text: "Small note ", size: 20 }), // 10pt -> 13px
+                new ExternalHyperlink({
+                  link: "https://apple.com/in/shop/buy-mac",
+                  children: [
+                    new TextRun({
+                      text: "Buy MacBook Pro",
+                      style: "Hyperlink",
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        },
+      ],
+    })
+
+    const buffer = await Packer.toBuffer(doc)
+    const parsed = await parseDocumentUpload({
+      fileName: "styled-import.docx",
+      buffer,
+    })
+
+    expect(parsed.contentHtml).toContain('data-align="center"')
+    expect(parsed.contentHtml).toContain('data-font-size="32"')
+    expect(parsed.contentHtml).toContain("<u>")
+    expect(parsed.contentHtml).toContain('data-indent="1"')
+    expect(parsed.contentHtml).toContain('data-font-size="13"')
+    expect(parsed.contentHtml).toContain(
+      'href="https://apple.com/in/shop/buy-mac"'
+    )
+    expect(parsed.contentHtml).toContain('target="_blank"')
+  })
+
+  it("normalizes inline font-size styles and bare www links during HTML sanitization", () => {
+    const html = `
+      <p><span style="font-size: 18pt">Title Span</span> <a href="www.example.com/docs">Docs</a></p>
+    `
+    const clean = sanitizeDocumentHtml(html)
+    expect(clean).toContain('data-font-size="24"')
+    expect(clean).toContain('href="https://www.example.com/docs"')
   })
 })

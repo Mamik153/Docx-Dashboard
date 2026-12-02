@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { uploadEditorImageFile } from "./editor-image-upload"
+import { insertImagesSmartly } from "./insert-images"
 
 interface EditorImagePopoverProps {
   editor: Editor | null
@@ -35,17 +36,23 @@ export function EditorImagePopover({ editor }: EditorImagePopoverProps) {
   const [alt, setAlt] = useState("")
   const [uploading, setUploading] = useState(false)
 
-  async function handleImageUpload(file: File | undefined) {
-    if (!file || !editor) return
+  async function handleImageUpload(files: FileList | null) {
+    const selected = files ? Array.from(files) : []
+    if (selected.length === 0 || !editor) return
     setUploading(true)
     try {
-      const uploadedUrl = await uploadEditorImageFile(file)
-      editor
-        .chain()
-        .focus()
-        .setImage({ src: uploadedUrl, alt: alt.trim() || file.name })
-        .run()
-      toast.success("Image inserted")
+      const uploaded = await Promise.all(
+        selected.map(async (file) => ({
+          src: await uploadEditorImageFile(file),
+          alt: alt.trim() || file.name,
+        }))
+      )
+      insertImagesSmartly(editor, uploaded)
+      toast.success(
+        uploaded.length > 1
+          ? `${uploaded.length} images inserted`
+          : "Image inserted"
+      )
       setUrl("")
       setAlt("")
       setOpen(false)
@@ -67,11 +74,9 @@ export function EditorImagePopover({ editor }: EditorImagePopoverProps) {
       toast.error("Please enter a valid http:// or https:// image URL")
       return
     }
-    editor
-      .chain()
-      .focus()
-      .setImage({ src: trimmed, alt: alt.trim() || "Embedded image" })
-      .run()
+    insertImagesSmartly(editor, [
+      { src: trimmed, alt: alt.trim() || "Embedded image" },
+    ])
     toast.success("Image inserted")
     setUrl("")
     setAlt("")
@@ -143,12 +148,14 @@ export function EditorImagePopover({ editor }: EditorImagePopoverProps) {
             <input
               ref={imageInputRef}
               type="file"
+              multiple
               accept="image/png,image/jpeg,image/webp,image/gif"
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ""
-                void handleImageUpload(file)
+                const files = e.target.files
+                void handleImageUpload(files).finally(() => {
+                  e.target.value = ""
+                })
               }}
             />
           </TabsContent>

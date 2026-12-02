@@ -29,9 +29,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { EditorAlignControl } from "./editor-align-control"
 import { EditorImagePopover } from "./editor-image-popover"
 import { EditorLinkPopover } from "./editor-link-popover"
 import { EditorTablePopover } from "./editor-table-popover"
+import { FONT_SIZE_PRESETS } from "./font-size-extension"
 
 type BlockStyle = "paragraph" | "h1" | "h2" | "h3"
 
@@ -143,8 +145,25 @@ export function EditorToolbar({
     }
   }
 
+  const activeFontSize = editor?.getAttributes("fontSize").size as
+    | number
+    | undefined
+  const activeFontSizeValue = activeFontSize ? String(activeFontSize) : "default"
+
+  function handleFontSizeChange(value: string) {
+    if (!editor || !editable) return
+    if (value === "default") {
+      editor.chain().focus().unsetFontSize().run()
+      return
+    }
+    const parsed = Number.parseInt(value, 10)
+    if (Number.isFinite(parsed)) {
+      editor.chain().focus().setFontSize(parsed).run()
+    }
+  }
+
   return (
-    <div className="sticky top-18 z-10 flex flex-wrap items-center gap-1 rounded-2xl border bg-background/95 p-1.5 shadow-xs backdrop-blur-sm">
+    <div className="sticky top-18 z-20 flex flex-wrap items-center gap-1 rounded-2xl border bg-background/95 p-1.5 shadow-xs backdrop-blur-sm">
       <Select
         value={activeBlockStyle}
         onValueChange={(v) => v && handleBlockChange(v)}
@@ -157,6 +176,37 @@ export function EditorToolbar({
           <SelectItem value="h1">Heading 1</SelectItem>
           <SelectItem value="h2">Heading 2</SelectItem>
           <SelectItem value="h3">Heading 3</SelectItem>
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={activeFontSizeValue}
+        onValueChange={(v) => v && handleFontSizeChange(v)}
+      >
+        <SelectTrigger
+          size="sm"
+          aria-label="Text size"
+          className="w-20 border-0 bg-muted/50 tabular-nums"
+        >
+          <SelectValue>
+            {activeFontSize ? `${activeFontSize}px` : "Size"}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="default">Default</SelectItem>
+          {activeFontSize &&
+            !FONT_SIZE_PRESETS.includes(
+              activeFontSize as (typeof FONT_SIZE_PRESETS)[number]
+            ) && (
+              <SelectItem value={String(activeFontSize)}>
+                {activeFontSize}px
+              </SelectItem>
+            )}
+          {FONT_SIZE_PRESETS.map((size) => (
+            <SelectItem key={size} value={String(size)}>
+              {size}px
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
 
@@ -183,6 +233,10 @@ export function EditorToolbar({
         icon={TextUnderlineIcon}
         onPressedChange={() => editor?.chain().focus().toggleUnderline().run()}
       />
+
+      <Separator orientation="vertical" className="mx-1 h-5" />
+
+      <EditorAlignControl editor={editor} />
 
       <Separator orientation="vertical" className="mx-1 h-5" />
 

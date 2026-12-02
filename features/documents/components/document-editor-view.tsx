@@ -181,7 +181,7 @@ export function DocumentEditorView({
         onOpenCreateFolder={() => setCreateFolderOpen(true)}
       />
 
-      <SidebarInset className="min-w-0 overflow-x-hidden bg-muted/35">
+      <SidebarInset className="min-w-0 overflow-x-clip bg-muted/35">
         <DocumentEditorHeader
           currentUser={currentUser}
           workspaceUsers={workspaceUsers}
@@ -200,7 +200,7 @@ export function DocumentEditorView({
 
         <div className="flex-1 p-4 sm:p-6">
           <div className="mx-auto flex max-w-6xl flex-col md:flex-row md:items-start">
-            <Card className="animate-fade-up min-w-0 flex-1 rounded-3xl shadow-xs transition-[width,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
+            <Card className="animate-fade-up min-w-0 flex-1 overflow-visible rounded-3xl shadow-xs transition-[width,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
               <DocumentMetaHeader
                 doc={doc}
                 folders={folders}

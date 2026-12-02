@@ -225,9 +225,129 @@
   transition: box-shadow 180ms ease, transform 180ms ease;
 }
 
+.ajaia-editor .ProseMirror .ajaia-image-node img {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
 .ajaia-editor .ProseMirror img.ProseMirror-selectednode {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.ajaia-editor .ProseMirror [data-align="left"] {
+  text-align: left;
+}
+
+.ajaia-editor .ProseMirror [data-align="center"] {
+  text-align: center;
+}
+
+.ajaia-editor .ProseMirror [data-align="right"] {
+  text-align: right;
+}
+
+.ajaia-editor .ProseMirror [data-align="justify"] {
+  text-align: justify;
+}
+
+.ajaia-editor .ProseMirror [data-indent="1"] {
+  padding-inline-start: 2rem;
+}
+
+.ajaia-editor .ProseMirror [data-indent="2"] {
+  padding-inline-start: 4rem;
+}
+
+.ajaia-editor .ProseMirror [data-indent="3"] {
+  padding-inline-start: 6rem;
+}
+
+.ajaia-editor .ProseMirror [data-indent="4"] {
+  padding-inline-start: 8rem;
+}
+
+.ajaia-editor .ProseMirror [data-indent="5"] {
+  padding-inline-start: 10rem;
+}
+
+.ajaia-editor .ProseMirror [data-indent="6"] {
+  padding-inline-start: 12rem;
+}
+
+.ajaia-editor .ProseMirror span[data-font-size] {
+  line-height: 1.4;
+}
+
+.ajaia-editor .ProseMirror span[data-font-size="12"] { font-size: 12px; }
+.ajaia-editor .ProseMirror span[data-font-size="14"] { font-size: 14px; }
+.ajaia-editor .ProseMirror span[data-font-size="16"] { font-size: 16px; }
+.ajaia-editor .ProseMirror span[data-font-size="18"] { font-size: 18px; }
+.ajaia-editor .ProseMirror span[data-font-size="20"] { font-size: 20px; }
+.ajaia-editor .ProseMirror span[data-font-size="24"] { font-size: 24px; }
+.ajaia-editor .ProseMirror span[data-font-size="28"] { font-size: 28px; }
+.ajaia-editor .ProseMirror span[data-font-size="32"] { font-size: 32px; }
+.ajaia-editor .ProseMirror span[data-font-size="36"] { font-size: 36px; }
+.ajaia-editor .ProseMirror span[data-font-size="48"] { font-size: 48px; }
+
+/* Multi-image smart group layouts (1, 2-up, 3-bento, 2x2) */
+.ajaia-editor .ProseMirror .ajaia-image-group [data-node-view-content-react] {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group .ajaia-image-node {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="stack"] [data-node-view-content-react] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="duo"] [data-node-view-content-react] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="duo"] .ajaia-image-node > div {
+  max-width: 100%;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] [data-node-view-content-react] {
+  grid-template-columns: 1.4fr 1fr;
+  grid-template-rows: 170px 170px;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] [data-node-view-content-react] > :nth-child(1) {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] [data-node-view-content-react] > :nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] [data-node-view-content-react] > :nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="quad"] [data-node-view-content-react] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 200px;
+}
+
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] .ajaia-image-node,
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] .ajaia-image-node > div,
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="trio"] .ajaia-image-node img,
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="quad"] .ajaia-image-node,
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="quad"] .ajaia-image-node > div,
+.ajaia-editor .ProseMirror .ajaia-image-group[data-layout="quad"] .ajaia-image-node img {
+  width: 100% !important;
+  height: 100%;
+  object-fit: cover;
 }
 
 .ajaia-editor .ProseMirror table {

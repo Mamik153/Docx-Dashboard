@@ -35,8 +35,9 @@ Defined in `app/globals.css` using OKLCH CSS variables:
 
 1. **Dual-Function Left Sidebar (`WorkspaceSidebar`)**:
    - Workspace brand switcher (`Ajaia Workspace`), quick `New Doc` + `Import` controls.
+   - **Collapsible, Bounded-Scroll Sections (`CollapsibleSidebarSection`)**: Each sidebar group (`Library`, `Folders`, `Active Collaborators`) can be collapsed/expanded via a chevron toggle, displays a section `Badge` with its total count, caps overflow height (~4 visible items) with vertical scrolling, and surfaces a bottom gradient fade + `+N more · Scroll` / `Show all` cue whenever items overflow. (A persistent secondary sidebar was intentionally avoided after UX validation so it does not duplicate the expanded navigation or squeeze the centered paper canvas alongside the right inspector.)
    - **Library Views**: `All Documents`, `Owned by me`, `Shared with me` with colored dot indicators and live counts.
-   - **Folders Tree (`SidebarFoldersGroup`)**: Expandable workspace folders with color dots, live document counts, `New Folder` modal trigger, creator-only custom folder delete button, and nested document links with overlapping collaborator avatar stacks.
+   - **Folders Tree (`SidebarFoldersGroup`)**: Expandable workspace folders with color dots, live document counts, `New Folder` modal trigger, creator-only custom folder delete button, and scrollable nested document links with overlapping collaborator avatar stacks.
    - **Active Collaborators**: Team roster with online dots—clicking a teammate lets reviewers instantly switch accounts to demonstrate sharing.
 2. **Sticky Top Header**:
    - Sidebar collapse toggle, interactive `⌘F` / `⌘K` `CommandDialog` search bar, `New Folder`, `Import File`, `New Doc`, and `UserSwitcher`.

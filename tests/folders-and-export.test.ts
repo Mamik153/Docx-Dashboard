@@ -109,7 +109,12 @@ describe("Folders & document export (DOCX, PDF, MD)", () => {
             },
             {
               type: "image",
-              attrs: { src: SAMPLE_PNG_DATA_URI, alt: "Sample Pixel" },
+              attrs: {
+                src: SAMPLE_PNG_DATA_URI,
+                alt: "Sample Pixel",
+                width: 320,
+                height: 180,
+              },
             },
             {
               type: "table",

@@ -5,6 +5,12 @@ import sanitizeHtml from "sanitize-html"
 
 import { siteConfig, type SupportedUploadExtension } from "@/config/site"
 import { ValidationError } from "@/lib/api-response"
+import { normalizeFontSizePx } from "@/features/documents/components/editor/font-size-extension"
+import {
+  buildDocxStyleMap,
+  createDocxTransform,
+  extractDocxStyles,
+} from "./docx-styles"
 
 const ALLOWED_TAGS = [
   "p",
@@ -25,7 +31,9 @@ const ALLOWED_TAGS = [
   "code",
   "pre",
   "a",
+  "span",
   "img",
+  "div",
   "table",
   "thead",
   "tbody",
@@ -37,12 +45,56 @@ const ALLOWED_TAGS = [
   "col",
 ]
 
+function preprocessIncomingHtml(rawHtml: string): string {
+  // Normalize bare www.* links before sanitize-html runs scheme filtering
+  return rawHtml.replace(
+    /(<a\b[^>]*\bhref=["'])(www\.[^"']+)(["'])/gi,
+    "$1https://$2$3"
+  )
+}
+
+function extractClassAlignAndIndent(
+  attribs: Record<string, string>
+): Record<string, string> {
+  const next = { ...attribs }
+  const classes = (attribs.class ?? "").split(/\s+/).filter(Boolean)
+  for (const cls of classes) {
+    const alignMatch = /^ajaia-align-(left|center|right|justify)$/.exec(cls)
+    if (alignMatch && !next["data-align"]) {
+      next["data-align"] = alignMatch[1]
+    }
+    const indentMatch = /^ajaia-indent-([1-6])$/.exec(cls)
+    if (indentMatch && !next["data-indent"]) {
+      next["data-indent"] = indentMatch[1]
+    }
+  }
+  if (!next["data-align"] && attribs.style) {
+    const styleAlign = /text-align\s*:\s*(left|center|right|justify)/i.exec(
+      attribs.style
+    )
+    if (styleAlign) {
+      next["data-align"] = styleAlign[1].toLowerCase()
+    }
+  }
+  delete next.class
+  delete next.style
+  return next
+}
+
 export function sanitizeDocumentHtml(rawHtml: string): string {
-  return sanitizeHtml(rawHtml, {
+  const normalizedInput = preprocessIncomingHtml(rawHtml)
+  return sanitizeHtml(normalizedInput, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: {
       a: ["href", "target", "rel"],
-      img: ["src", "alt", "title", "width", "height"],
+      span: ["data-font-size"],
+      img: ["src", "alt", "title", "width", "height", "data-align"],
+      div: ["data-image-group", "data-layout"],
+      p: ["data-align", "data-indent"],
+      h1: ["data-align", "data-indent"],
+      h2: ["data-align", "data-indent"],
+      h3: ["data-align", "data-indent"],
+      blockquote: ["data-align", "data-indent"],
       th: ["colspan", "rowspan"],
       td: ["colspan", "rowspan"],
       col: ["span"],
@@ -62,6 +114,49 @@ export function sanitizeDocumentHtml(rawHtml: string): string {
           target: "_blank",
           rel: "noopener noreferrer nofollow",
         },
+      }),
+      span: (tagName, attribs) => {
+        let size = normalizeFontSizePx(attribs["data-font-size"])
+        if (!size && attribs.class) {
+          const fsMatch = /\bajaia-fs-(\d+)\b/.exec(attribs.class)
+          if (fsMatch) {
+            size = normalizeFontSizePx(fsMatch[1])
+          }
+        }
+        if (!size && attribs.style) {
+          const styleMatch = /font-size\s*:\s*([^;]+)/i.exec(attribs.style)
+          if (styleMatch) {
+            size = normalizeFontSizePx(styleMatch[1])
+          }
+        }
+        const spanAttribs: Record<string, string> = {}
+        if (size) {
+          spanAttribs["data-font-size"] = String(size)
+        }
+        return {
+          tagName,
+          attribs: spanAttribs,
+        }
+      },
+      p: (tagName, attribs) => ({
+        tagName,
+        attribs: extractClassAlignAndIndent(attribs),
+      }),
+      h1: (tagName, attribs) => ({
+        tagName,
+        attribs: extractClassAlignAndIndent(attribs),
+      }),
+      h2: (tagName, attribs) => ({
+        tagName,
+        attribs: extractClassAlignAndIndent(attribs),
+      }),
+      h3: (tagName, attribs) => ({
+        tagName,
+        attribs: extractClassAlignAndIndent(attribs),
+      }),
+      blockquote: (tagName, attribs) => ({
+        tagName,
+        attribs: extractClassAlignAndIndent(attribs),
       }),
     },
   }).trim()
@@ -162,7 +257,14 @@ export async function parseDocumentUpload(params: {
     rawHtml = await marked.parse(markdown, { async: true, gfm: true })
   } else if (extension === ".docx") {
     try {
-      const result = await mammoth.convertToHtml({ buffer })
+      const styles = await extractDocxStyles(buffer)
+      const result = await mammoth.convertToHtml(
+        { buffer },
+        {
+          styleMap: buildDocxStyleMap(),
+          transformDocument: createDocxTransform(styles),
+        }
+      )
       rawHtml = result.value || "<p></p>"
     } catch {
       throw new ValidationError(

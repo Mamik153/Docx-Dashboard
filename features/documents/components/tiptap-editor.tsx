@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useReducer, type RefObject } from "react"
+import { useEffect, useReducer, useRef, useState, type RefObject } from "react"
+import { getMarkRange } from "@tiptap/core"
 import CharacterCount from "@tiptap/extension-character-count"
-import Image from "@tiptap/extension-image"
 import Placeholder from "@tiptap/extension-placeholder"
 import {
   Table,
@@ -17,8 +17,18 @@ import { LockIcon } from "@hugeicons/core-free-icons"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
+import { AlignIndent } from "./editor/align-indent-extension"
 import { uploadEditorImageFile } from "./editor/editor-image-upload"
+import {
+  EditorLinkPopup,
+  toSafeExternalUrl,
+  type ActiveLinkPopupState,
+} from "./editor/editor-link-popup"
 import { EditorToolbar } from "./editor/editor-toolbar"
+import { FontSize } from "./editor/font-size-extension"
+import { ImageGroup } from "./editor/image-group-extension"
+import { insertImagesSmartly } from "./editor/insert-images"
+import { ResizableImage } from "./editor/resizable-image-extension"
 
 interface TipTapEditorProps {
   initialJson: Record<string, unknown>
@@ -44,6 +54,10 @@ export function TipTapEditor({
   insertHtmlRef,
 }: TipTapEditorProps) {
   const [, forceUpdate] = useReducer((x: number) => x + 1, 0)
+  const editorSurfaceRef = useRef<HTMLDivElement>(null)
+  const [activeLink, setActiveLink] = useState<ActiveLinkPopupState | null>(
+    null
+  )
 
   const hasJsonNodes =
     Array.isArray(initialJson?.content) && initialJson.content.length > 0
@@ -64,9 +78,12 @@ export function TipTapEditor({
           },
         },
       }),
-      Image.configure({
+      ResizableImage.configure({
         allowBase64: true,
       }),
+      ImageGroup,
+      AlignIndent,
+      FontSize,
       Table.configure({
         resizable: false,
       }),
@@ -81,19 +98,95 @@ export function TipTapEditor({
     ],
     content: initialContent,
     editorProps: {
+      handleDOMEvents: {
+        click: (view, event) => {
+          const target = event.target as HTMLElement | null
+          const anchor = target?.closest("a")
+          if (!anchor) {
+            setActiveLink(null)
+            return false
+          }
+
+          const rawHref = anchor.getAttribute("href") ?? ""
+          if (!rawHref) return false
+          const safeHref = toSafeExternalUrl(rawHref)
+
+          if (!view.editable || event.metaKey || event.ctrlKey) {
+            event.preventDefault()
+            window.open(safeHref, "_blank", "noopener,noreferrer")
+            return true
+          }
+
+          event.preventDefault()
+          const surfaceEl = editorSurfaceRef.current
+          if (!surfaceEl) return false
+
+          const linkType = view.state.schema.marks.link
+          const coords = view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+          })
+          const basePos = coords?.pos ?? view.posAtDOM(anchor, 0)
+          const maxDocPos = view.state.doc.content.size
+          const resolvedPos = view.state.doc.resolve(
+            Math.min(Math.max(basePos, 0), maxDocPos)
+          )
+          const nextResolvedPos = view.state.doc.resolve(
+            Math.min(Math.max(basePos + 1, 0), maxDocPos)
+          )
+          const range = linkType
+            ? (getMarkRange(resolvedPos, linkType) ??
+              getMarkRange(nextResolvedPos, linkType))
+            : null
+
+          const from = range?.from ?? basePos
+          const to = range?.to ?? basePos + (anchor.textContent?.length ?? 0)
+          const text =
+            range !== null && range !== undefined
+              ? view.state.doc.textBetween(from, to, " ")
+              : anchor.textContent ?? ""
+
+          const anchorRect = anchor.getBoundingClientRect()
+          const surfaceRect = surfaceEl.getBoundingClientRect()
+          const maxLeft = Math.max(0, surfaceRect.width - 328)
+          const left = Math.max(
+            0,
+            Math.min(anchorRect.left - surfaceRect.left, maxLeft)
+          )
+          const top = anchorRect.bottom - surfaceRect.top + 8
+
+          setActiveLink({
+            href: rawHref,
+            text,
+            from,
+            to,
+            top,
+            left,
+          })
+          return false
+        },
+      },
       handleDrop: (_view, event, _slice, moved) => {
         if (!editable || moved) return false
-        const file = event.dataTransfer?.files?.[0]
-        if (!file || !file.type.startsWith("image/")) return false
+        const imageFiles = Array.from(event.dataTransfer?.files ?? []).filter(
+          (file) => file.type.startsWith("image/")
+        )
+        if (imageFiles.length === 0) return false
         event.preventDefault()
-        void uploadEditorImageFile(file)
-          .then((url) => {
-            editor
-              ?.chain()
-              .focus()
-              .setImage({ src: url, alt: file.name })
-              .run()
-            toast.success("Image added")
+        void Promise.all(
+          imageFiles.map(async (file) => ({
+            src: await uploadEditorImageFile(file),
+            alt: file.name,
+          }))
+        )
+          .then((uploaded) => {
+            if (!editor) return
+            insertImagesSmartly(editor, uploaded)
+            toast.success(
+              uploaded.length > 1
+                ? `${uploaded.length} images added`
+                : "Image added"
+            )
           })
           .catch((err) =>
             toast.error(
@@ -106,29 +199,33 @@ export function TipTapEditor({
         if (!editable) return false
         const items = event.clipboardData?.items
         if (!items) return false
-        for (const item of Array.from(items)) {
-          if (item.type.startsWith("image/")) {
-            const file = item.getAsFile()
-            if (!file) continue
-            event.preventDefault()
-            void uploadEditorImageFile(file)
-              .then((url) => {
-                editor
-                  ?.chain()
-                  .focus()
-                  .setImage({ src: url, alt: "Pasted image" })
-                  .run()
-                toast.success("Image pasted")
-              })
-              .catch((err) =>
-                toast.error(
-                  err instanceof Error ? err.message : "Image paste failed"
-                )
-              )
-            return true
-          }
-        }
-        return false
+        const imageFiles = Array.from(items)
+          .filter((item) => item.type.startsWith("image/"))
+          .map((item) => item.getAsFile())
+          .filter((file): file is File => Boolean(file))
+        if (imageFiles.length === 0) return false
+        event.preventDefault()
+        void Promise.all(
+          imageFiles.map(async (file) => ({
+            src: await uploadEditorImageFile(file),
+            alt: "Pasted image",
+          }))
+        )
+          .then((uploaded) => {
+            if (!editor) return
+            insertImagesSmartly(editor, uploaded)
+            toast.success(
+              uploaded.length > 1
+                ? `${uploaded.length} images pasted`
+                : "Image pasted"
+            )
+          })
+          .catch((err) =>
+            toast.error(
+              err instanceof Error ? err.message : "Image paste failed"
+            )
+          )
+        return true
       },
     },
     onSelectionUpdate: () => forceUpdate(),
@@ -201,8 +298,17 @@ export function TipTapEditor({
         </div>
       )}
 
-      <div className="ajaia-editor">
+      <div ref={editorSurfaceRef} className="ajaia-editor relative">
         <EditorContent editor={editor} />
+        {editable && activeLink && (
+          <EditorLinkPopup
+            key={`${activeLink.from}:${activeLink.to}:${activeLink.href}`}
+            editor={editor}
+            activeLink={activeLink}
+            onClose={() => setActiveLink(null)}
+            onUpdateActiveLink={setActiveLink}
+          />
+        )}
       </div>
     </div>
   )

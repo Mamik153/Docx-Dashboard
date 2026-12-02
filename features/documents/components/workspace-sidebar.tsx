@@ -19,9 +19,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -37,6 +34,7 @@ import type {
   UserSummary,
   WorkspaceCounts,
 } from "@/types"
+import { CollapsibleSidebarSection } from "./sidebar/collapsible-sidebar-section"
 import { SidebarCollaboratorsGroup } from "./sidebar/sidebar-collaborators-group"
 import { SidebarFoldersGroup } from "./sidebar/sidebar-folders-group"
 
@@ -65,8 +63,14 @@ export function WorkspaceSidebar({
 }: WorkspaceSidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { scope, setScope, selectedFolderId, setSelectedFolderId } =
-    useWorkspaceStore()
+  const {
+    scope,
+    setScope,
+    selectedFolderId,
+    setSelectedFolderId,
+    collapsedSections,
+    toggleSidebarSection,
+  } = useWorkspaceStore()
 
   function handleSelectScope(nextScope: WorkspaceScope) {
     setScope(nextScope)
@@ -199,38 +203,45 @@ export function WorkspaceSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Library</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {navViews.map((item) => {
-                const isActive =
-                  pathname === "/documents" &&
-                  scope === item.id &&
-                  selectedFolderId === null
-                return (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      tooltip={item.label}
-                      onClick={() => handleSelectScope(item.id)}
-                      className="transition-all duration-150 active:scale-[0.98]"
-                    >
-                      <HugeiconsIcon icon={item.icon} strokeWidth={2} />
-                      <span className="flex items-center gap-2">
-                        <span
-                          className={`size-1.5 rounded-full ${item.dotColor}`}
-                        />
-                        {item.label}
-                      </span>
-                    </SidebarMenuButton>
-                    <SidebarMenuBadge>{item.count}</SidebarMenuBadge>
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <CollapsibleSidebarSection
+          id="library"
+          title="Library"
+          count={counts.all}
+          countTitle={`${counts.all} accessible documents`}
+          itemCount={navViews.length}
+          visibleThreshold={4}
+          maxHeightClass="max-h-36"
+          collapsed={collapsedSections.library}
+          onToggleCollapse={() => toggleSidebarSection("library")}
+        >
+          <SidebarMenu>
+            {navViews.map((item) => {
+              const isActive =
+                pathname === "/documents" &&
+                scope === item.id &&
+                selectedFolderId === null
+              return (
+                <SidebarMenuItem key={item.id}>
+                  <SidebarMenuButton
+                    isActive={isActive}
+                    tooltip={item.label}
+                    onClick={() => handleSelectScope(item.id)}
+                    className="transition-all duration-150 active:scale-[0.98]"
+                  >
+                    <HugeiconsIcon icon={item.icon} strokeWidth={2} />
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={`size-1.5 rounded-full ${item.dotColor}`}
+                      />
+                      {item.label}
+                    </span>
+                  </SidebarMenuButton>
+                  <SidebarMenuBadge>{item.count}</SidebarMenuBadge>
+                </SidebarMenuItem>
+              )
+            })}
+          </SidebarMenu>
+        </CollapsibleSidebarSection>
 
         <SidebarSeparator />
 
@@ -240,6 +251,8 @@ export function WorkspaceSidebar({
           currentUserId={currentUser.id}
           pathname={pathname}
           selectedFolderId={selectedFolderId}
+          collapsed={collapsedSections.folders}
+          onToggleCollapse={() => toggleSidebarSection("folders")}
           onSelectFolder={handleSelectFolder}
           onOpenCreateFolder={onOpenCreateFolder}
           onDeleteFolder={(folder, e) => void handleDeleteFolder(folder, e)}
@@ -250,6 +263,8 @@ export function WorkspaceSidebar({
         <SidebarCollaboratorsGroup
           workspaceUsers={workspaceUsers}
           currentUserId={currentUser.id}
+          collapsed={collapsedSections.collaborators}
+          onToggleCollapse={() => toggleSidebarSection("collaborators")}
           onQuickSwitch={(user) => void handleQuickSwitch(user)}
         />
       </SidebarContent>
