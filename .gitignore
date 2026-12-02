@@ -37,3 +37,8 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local sqlite database & uploaded images
+/data/*.db
+/data/*.db-*
+/data/uploads/

@@ -1,0 +1,14 @@
+services:
+  ajaia-docs:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:/app/data/ajaia.db
+      - AUTH_SECRET=change-this-in-production
+    volumes:
+      - ajaia_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ajaia_data:

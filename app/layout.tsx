@@ -1,17 +1,22 @@
-import { Geist, Geist_Mono, Source_Sans_3, Outfit } from "next/font/google"
+import type { Metadata } from "next"
+import "@fontsource/outfit/500.css"
+import "@fontsource/outfit/600.css"
+import "@fontsource/outfit/700.css"
+import "@fontsource/source-sans-3/400.css"
+import "@fontsource/source-sans-3/500.css"
+import "@fontsource/source-sans-3/600.css"
+import "@fontsource/source-sans-3/700.css"
+import "@fontsource/geist-mono/400.css"
+import "@fontsource/geist-mono/500.css"
 
+import { siteConfig } from "@/config/site"
+import { AppProviders } from "@/providers/app-providers"
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
 
-const outfitHeading = Outfit({subsets:['latin'],variable:'--font-heading'});
-
-const sourceSans3 = Source_Sans_3({subsets:['latin'],variable:'--font-sans'})
-
-const fontMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-})
+export const metadata: Metadata = {
+  title: `${siteConfig.name} — Collaborative Team Documents`,
+  description: siteConfig.description,
+}
 
 export default function RootLayout({
   children,
@@ -19,13 +24,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", sourceSans3.variable, outfitHeading.variable)}
-    >
+    <html lang="en" suppressHydrationWarning className="antialiased font-sans">
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   )

@@ -74,8 +74,9 @@
 }
 
 @theme inline {
-    --font-sans: var(--font-sans);
-    --font-heading: var(--font-heading);
+    --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+    --font-heading: "Outfit", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -129,4 +130,194 @@
   html {
     @apply font-sans;
     }
+}
+
+/* TipTap rich-text editor surface typography */
+.ajaia-editor .ProseMirror {
+  outline: none;
+  min-height: 460px;
+  font-size: 1rem;
+  line-height: 1.75;
+  color: var(--foreground);
+}
+
+.ajaia-editor .ProseMirror > * + * {
+  margin-top: 0.75rem;
+}
+
+.ajaia-editor .ProseMirror h1 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ajaia-editor .ProseMirror h2 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  margin-top: 1.25rem;
+  margin-bottom: 0.4rem;
+}
+
+.ajaia-editor .ProseMirror h3 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-top: 1rem;
+  margin-bottom: 0.35rem;
+}
+
+.ajaia-editor .ProseMirror ul {
+  list-style-type: disc;
+  padding-inline-start: 1.5rem;
+}
+
+.ajaia-editor .ProseMirror ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.5rem;
+}
+
+.ajaia-editor .ProseMirror li {
+  margin-top: 0.25rem;
+}
+
+.ajaia-editor .ProseMirror li > p {
+  margin: 0;
+}
+
+.ajaia-editor .ProseMirror blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 1rem;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.ajaia-editor .ProseMirror code {
+  border-radius: 0.375rem;
+  background-color: var(--muted);
+  padding: 0.125rem 0.375rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.875em;
+}
+
+.ajaia-editor .ProseMirror a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ajaia-editor .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.ajaia-editor .ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ajaia-editor .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1rem 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+}
+
+.ajaia-editor .ProseMirror th,
+.ajaia-editor .ProseMirror td {
+  min-width: 3rem;
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  position: relative;
+  text-align: start;
+}
+
+.ajaia-editor .ProseMirror th {
+  background-color: color-mix(in oklch, var(--muted) 75%, transparent);
+  font-weight: 600;
+}
+
+.ajaia-editor .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  pointer-events: none;
+}
+
+.ajaia-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  height: 0;
+}
+
+@keyframes ajaia-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ajaia-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ajaia-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: ajaia-fade-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-in {
+  animation: ajaia-fade-in 220ms ease-out both;
+}
+
+.animate-pop-in {
+  animation: ajaia-pop-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-pop-in {
+    animation: none !important;
+  }
 }
