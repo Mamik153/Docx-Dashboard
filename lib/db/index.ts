@@ -160,10 +160,10 @@ export async function getDb(): Promise<AppDatabase> {
     return cache.initPromise
   }
 
-  const { databaseUrl } = getEnv()
+  const { databaseUrl, databaseAuthToken } = getEnv()
   ensureDirectoryForUrl(databaseUrl)
 
-  const client = createClient({ url: databaseUrl })
+  const client = createClient({ url: databaseUrl, authToken: databaseAuthToken })
   const db = drizzle(client, { schema })
 
   cache.client = client
